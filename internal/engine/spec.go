@@ -233,8 +233,9 @@ func hostRule(hostnames []string) string {
 // provider. Each service points at the app's name on the Docker network, which never changes, so
 // Traefik doesn't reload when an app sleeps or wakes, and a waking request goes straight through.
 func TraefikConfig(cfg *config.Config, ids []string, specs []*Spec) map[string]any {
+	// Traefik refuses an empty "http" element, so with no routes the file is an empty object.
 	if cfg.Router != "traefik" {
-		return map[string]any{"http": map[string]any{}}
+		return map[string]any{}
 	}
 	routers := map[string]any{}
 	services := map[string]any{}
@@ -287,6 +288,9 @@ func TraefikConfig(cfg *config.Config, ids []string, specs []*Spec) map[string]a
 	}
 	if len(middlewares) > 0 {
 		httpCfg["middlewares"] = middlewares
+	}
+	if len(httpCfg) == 0 {
+		return map[string]any{}
 	}
 	return map[string]any{"http": httpCfg}
 }

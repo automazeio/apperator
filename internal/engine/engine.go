@@ -261,8 +261,12 @@ func (e *Engine) ensureContainer(ctx context.Context, id string, spec *Spec, ima
 	return replaced, nil
 }
 
-// start starts the app, through Sablier when it has an idle timeout so the session (and the idle
-// stop) is Sablier's, then waits until it is healthy.
+// start starts the app and waits until it is healthy. An app with an idle timeout is then handed
+// to Sablier, which owns its session and the idle stop from there.
+//
+// Apperator starts the container itself rather than through Sablier: after a failed start, Sablier
+// remembers the app as "not ready" and only polls it, so it never starts a replacement container
+// and every later start hangs until it times out.
 func (e *Engine) start(ctx context.Context, id string, spec *Spec) error {
 	select {
 	case e.starting <- struct{}{}:
@@ -274,20 +278,36 @@ func (e *Engine) start(ctx context.Context, id string, spec *Spec) error {
 	ctx, cancel := context.WithTimeout(ctx, e.cfg.StartTimeout)
 	defer cancel()
 	name := e.name(id)
-	var err error
-	if spec.IdleTimeout != "" {
-		err = e.sablierStart(ctx, name, spec.IdleTimeout)
+	err := e.docker.Start(ctx, name)
+	if err != nil {
+		err = &StartError{Message: "start failed: " + err.Error(), Logs: e.tail(name)}
 	} else {
-		err = e.docker.Start(ctx, name)
+		err = e.waitHealthy(ctx, name, spec)
 	}
 	if err != nil {
-		return &StartError{Message: "start failed: " + err.Error(), Logs: e.tail(name)}
+		if spec.IdleTimeout != "" {
+			// Without a Sablier session nothing would stop it, so don't leave a broken app running.
+			sctx, scancel := context.WithTimeout(context.Background(), time.Duration(e.cfg.StopTimeout+5)*time.Second)
+			_ = e.docker.Stop(sctx, name, e.cfg.StopTimeout)
+			scancel()
+		}
+		return err
 	}
-	return e.waitHealthy(ctx, name, spec)
+	if spec.IdleTimeout != "" {
+		// The app is healthy, so Sablier sees it ready at once and starts its idle timer.
+		sctx, scancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer scancel()
+		if err := e.sablierSession(sctx, name, spec.IdleTimeout); err != nil {
+			e.log.Warn("sablier didn't take the session: the app runs until its next request ends one", "app", id, "err", err)
+		}
+	}
+	return nil
 }
 
-func (e *Engine) sablierStart(ctx context.Context, name, session string) error {
-	q := url.Values{"names": {name}, "session_duration": {session}, "timeout": {e.cfg.StartTimeout.String()}}
+// sablierSession asks Sablier's blocking API for a session on a running app, which starts the
+// app's idle timer.
+func (e *Engine) sablierSession(ctx context.Context, name, session string) error {
+	q := url.Values{"names": {name}, "session_duration": {session}, "timeout": {"10s"}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, e.cfg.SablierURL+"/api/strategies/blocking?"+q.Encode(), nil)
 	if err != nil {
 		return err

@@ -177,7 +177,7 @@ func TestTraefikConfig(t *testing.T) {
 	if strings.Contains(got, "apperator-c") {
 		t.Errorf("an app without hostnames got a route: %s", got)
 	}
-	if got := toJSONString(TraefikConfig(cfg, nil, nil)); got != `{"http":{}}` {
+	if got := toJSONString(TraefikConfig(cfg, nil, nil)); got != `{}` {
 		t.Errorf("empty config: %s", got)
 	}
 	cfg.FallbackURL = "https://example.com/"
@@ -194,7 +194,7 @@ func TestTraefikConfig(t *testing.T) {
 		t.Errorf("the fallback alone needs no services: %s", got)
 	}
 	cfg.Router = "none"
-	if got := toJSONString(TraefikConfig(cfg, []string{"acme"}, []*Spec{&s})); got != `{"http":{}}` {
+	if got := toJSONString(TraefikConfig(cfg, []string{"acme"}, []*Spec{&s})); got != `{}` {
 		t.Errorf("router none must serve no routes: %s", got)
 	}
 }

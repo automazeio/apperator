@@ -132,7 +132,7 @@ Apperator writes Traefik's routes to a file, and Traefik picks up each change wi
 
 How long this takes depends mostly on how fast your app boots. A Node.js app that boots in about 1.6 s answered its first request in about 2.2 s on a 2-core server. Several apps waking at once share the CPU, so six of them took about 14 s each on the same server. A new app gets its route as soon as `PUT` has created it.
 
-Scheduled wake-ups go through Sablier's API too, so Sablier's idle timer applies to them in the same way.
+When Apperator itself starts an app (a `PUT`, `start`, `exec` or a scheduled wake-up), it starts the container, waits until it is healthy, and then hands it to Sablier, so Sablier's idle timer applies in the same way. An app that crashes on start fails the call at once, with its last log lines.
 
 ## Configuration
 

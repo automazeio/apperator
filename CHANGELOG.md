@@ -18,3 +18,8 @@ All notable changes to Apperator are listed here. The format follows [Keep a Cha
 - Signed webhooks for app events.
 - A Docker Compose stack with Traefik, Sablier and Apperator.
 - Apps keep their image's health check, but Docker runs it every 250 ms while the app starts, instead of after 5 s. The Compose stack also has Sablier check a waking app every 250 ms instead of every 5 s. Together with the fixed routes, this cut a real app's cold wake from 11.5 s to about 2.2 s.
+
+### Fixed
+
+- After an app crashed on start, a fixed `PUT` hung for the start timeout and returned 502, and the new container stayed in "created". Apperator now starts containers itself, waits until they are healthy, and only then hands apps with an idle timeout to Sablier. A crashing app fails at once with its last log lines.
+- With no apps, the routes file had an empty `http` element, which Traefik refuses. It is now an empty object.
