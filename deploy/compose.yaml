@@ -25,6 +25,9 @@ services:
       - --certificatesresolvers.letsencrypt.acme.tlschallenge=true
       - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:-}
       - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+      # RSA 4096, not ECDSA P-256: 256-bit curves are being phased out for authentication (2026 guidance).
+      # Key exchange already uses the X25519MLKEM768 post-quantum hybrid (Go's default).
+      - --certificatesresolvers.letsencrypt.acme.keytype=${ACME_KEY_TYPE:-RSA4096}
     ports:
       - "80:80"
       - "443:443"

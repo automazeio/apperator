@@ -118,6 +118,10 @@ APPERATOR_ENTRYPOINTS=web APPERATOR_TLS=false docker compose -f deploy/compose.y
 
 Hostnames under `.localhost`, such as `demo.localhost`, resolve to your machine in most browsers.
 
+### Keys and certificates
+
+Traefik negotiates the X25519MLKEM768 post-quantum hybrid for TLS key exchange, and Let's Encrypt certificates use RSA 4096 (`ACME_KEY_TYPE`), not ECDSA P-256. If a key or an algorithm is ever in doubt, `sudo sh deploy/rotate-keys.sh` makes a new SSH host key and has Traefik fetch new certificates. Run it with `ssh` or `certs` to do only one.
+
 ## How waking works
 
 Apperator writes Traefik's routes to a file, and Traefik picks up each change within milliseconds. Each route points at the app's name on the Docker network, such as `http://apperator-acme:3000`. That address stays the same while the app sleeps, so Traefik doesn't need to reload when it wakes.
